@@ -1,0 +1,312 @@
+[
+  {
+    "name": "Монитор",
+    "active": false,
+    "nodes": [
+      {
+        "parameters": {
+          "rule": {
+            "interval": [
+              {
+                "triggerAtHour": 10
+              }
+            ]
+          }
+        },
+        "type": "n8n-nodes-base.scheduleTrigger",
+        "typeVersion": 1.4,
+        "position": [
+          -480,
+          0
+        ],
+        "id": "88b90d72-ebc8-44fe-9fd8-0d940bac25a5",
+        "name": "Триггер по расписанию"
+      },
+      {
+        "parameters": {
+          "method": "POST",
+          "url": "https://kwork.ru/projects",
+          "sendHeaders": true,
+          "headerParameters": {
+            "parameters": [
+              {
+                "name": "X-Requested-With",
+                "value": "XMLHttpRequest"
+              },
+              {
+                "name": "User-Agent",
+                "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Safari/537.36"
+              },
+              {
+                "name": "Accept",
+                "value": "application/json, text/plain, */*"
+              },
+              {
+                "name": "Origin",
+                "value": "https://kwork.ru"
+              },
+              {
+                "name": "Referer",
+                "value": "https://kwork.ru/projects"
+              },
+              {
+                "name": "Accept-Language",
+                "value": "ru"
+              },
+              {
+                "name": "sec-ch-ua",
+                "value": "\"Chromium\";v=\"136\", \"Google Chrome\";v=\"136\", \"Not.A/Brand\";v=\"99\""
+              },
+              {
+                "name": "sec-ch-ua-mobile",
+                "value": "?0"
+              },
+              {
+                "name": "sec-ch-ua-platform",
+                "value": "\"macOS\""
+              }
+            ]
+          },
+          "sendBody": true,
+          "contentType": "form-urlencoded",
+          "bodyParameters": {
+            "parameters": [
+              {
+                "name": "c",
+                "value": "0"
+              },
+              {
+                "name": "page",
+                "value": "1"
+              }
+            ]
+          },
+          "options": {}
+        },
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "position": [
+          -288,
+          0
+        ],
+        "id": "b5cf380e-21dd-471b-9889-9091255d0ff6",
+        "name": "Источник данных"
+      },
+      {
+        "parameters": {
+          "jsCode": "const EXCLUDE = [\"курсов\",\"диплом\",\"реферат\",\"эссе\",\"лабораторн\",\"решить задач\",\"контрольн\",\"статья на дзен\",\"текст для школьн\",\"подписчик\",\"ученик\",\"раскрутк\",\"привлеч\",\"лидогенераци\",\"найти клиент\",\"поиск клиент\",\"найти заказчик\",\"поиск заказчик\",\"рассылк\",\"google ads\",\"adwords\",\"таргет\",\"арбитраж\"];\nconst DIRECTION = [\"wildberries\",\"wb\",\"ozon\",\"маркетплейс\",\"карточк\",\"селлер\",\"дашборд\",\"график\",\"диаграмм\",\"визуализ\",\"kpi\",\"метрик\",\"бот\",\"телеграм\",\"telegram\",\"вконтакте\",\"vk\",\"парс\",\"скрап\",\"сбор данных\",\"анализ данных\",\"таблиц\",\"excel\",\"google sheets\",\"гугл-таблиц\",\"пост\",\"статья\",\"описание товара\",\"контент\",\"seo\",\"автоматиз\",\"отчёт\",\"отчет\",\"сводк\",\"новост\",\"стикер\",\"бирк\",\"этикетк\",\"pdf\",\"инфографик\",\"сайт\",\"лендинг\",\"стратеги\",\"коммерческ\",\"озвуч\",\"скрипт\",\"python\",\"gpt\",\"chatgpt\",\"openai\",\"нейросет\",\"реклам\",\"api интеграция\",\"интеграция\",\"база данных\",\"sql\",\"1с\",\"1c\"];\nconst MAX_AGE_H = 26;   // записи не старше ~суток (прогон раз в 24 ч + запас)\nconst MAX_RESP = 30;    // не больше 30 откликов\n\nconst src = $input.first().json;\nconst wants = (src.data && Array.isArray(src.data.wants)) ? src.data.wants : (Array.isArray(src.wants) ? src.wants : []);\nconst now = Date.now();\nconst out = [];\n\nfor (const w of wants) {\n  const title = String(w.name || \"\");\n  const text = (title + \" \" + String(w.description || \"\")).toLowerCase();\n  const created = new Date(String(w.date_create || \"\").replace(\" \", \"T\") + \"+03:00\");\n  const ageH = isNaN(created.getTime()) ? 999 : (now - created.getTime()) / 3600000;\n  const resp = Number(w.kwork_count) || 0;\n  if (ageH > MAX_AGE_H) continue;\n  if (resp > MAX_RESP) continue;\n  if (EXCLUDE.some(s => text.includes(s)) || /директ(?!о)/i.test(text)) continue;\n  if (!DIRECTION.some(s => text.includes(s))) continue;\n  out.push({ json: {\n    \"Дата\": String(w.date_create || \"\").slice(0, 10),\n    \"Заголовок\": title,\n    \"Цена\": \"до \" + String(w.priceLimit || \"?\") + \" ₽\",\n    \"Категория\": String(w.category_name || w.category_title || w.category_id || \"\"),\n    \"Ссылка\": \"https://kwork.ru/projects/\" + String(w.id || \"\")\n  }});\n}\nreturn out;"
+        },
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          -96,
+          0
+        ],
+        "id": "f58fce81-c988-4c3e-a7ce-acf78416234f",
+        "name": "Фильтр",
+        "alwaysOutputData": true
+      },
+      {
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "loose",
+              "version": 4
+            },
+            "conditions": [
+              {
+                "id": "0eeb6f03-e479-4707-8123-d87a064427d1",
+                "leftValue": "={{ Object.keys($json).length }}",
+                "rightValue": 0,
+                "operator": {
+                  "type": "number",
+                  "operation": "gt"
+                }
+              }
+            ],
+            "combinator": "and"
+          },
+          "looseTypeValidation": true,
+          "options": {}
+        },
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.4,
+        "position": [
+          80,
+          0
+        ],
+        "id": "f45ef91b-9f2e-4946-9c99-487a3e66ff39",
+        "name": "Есть записи?"
+      },
+      {
+        "parameters": {
+          "method": "POST",
+          "url": "https://<АДРЕС-БАЗЫ>/api/v2/tables/<ID_ТАБЛИЦЫ>/records",
+          "authentication": "genericCredentialType",
+          "genericAuthType": "httpHeaderAuth",
+          "sendBody": true,
+          "bodyParameters": {
+            "parameters": [
+              {
+                "name": "Дата",
+                "value": "={{ $json['Дата'] }}"
+              },
+              {
+                "name": "Заголовок",
+                "value": "={{ $json['Заголовок'] }}"
+              },
+              {
+                "name": "Цена",
+                "value": "={{ $json['Цена'] }}"
+              },
+              {
+                "name": "Категория",
+                "value": "={{ $json['Категория'] }}"
+              },
+              {
+                "name": "Ссылка",
+                "value": "={{ $json['Ссылка'] }}"
+              }
+            ]
+          },
+          "options": {}
+        },
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.5,
+        "position": [
+          288,
+          -80
+        ],
+        "id": "b614d7ec-c529-41fe-a0bf-0cb6535c28cd",
+        "name": "Запись в таблицу"
+      },
+      {
+        "parameters": {
+          "aggregate": "aggregateAllItemData",
+          "options": {}
+        },
+        "type": "n8n-nodes-base.aggregate",
+        "typeVersion": 1,
+        "position": [
+          480,
+          0
+        ],
+        "id": "7e0e1b6a-0a73-4cdb-b743-2bde15e07b7f",
+        "name": "Сборка итога"
+      },
+      {
+        "parameters": {
+          "chatId": "<ВАШ_CHAT_ID>",
+          "text": "=Монитор: {{ $json.data.length }} новых подходящих заказов → таблица: <ССЫЛКА-НА-ТАБЛИЦУ>",
+          "additionalFields": {}
+        },
+        "type": "n8n-nodes-base.telegram",
+        "typeVersion": 1.2,
+        "position": [
+          704,
+          0
+        ],
+        "id": "58cc96a6-47b3-4269-b750-82befe67be91",
+        "name": "Уведомление: есть записи",
+        "webhookId": "2bf2f84a-6ecc-4c4f-8e73-ebf5a423c097"
+      },
+      {
+        "parameters": {
+          "chatId": "<ВАШ_CHAT_ID>",
+          "text": "=Монитор: тем нет — ни один заказ первой страницы не прошёл фильтры",
+          "additionalFields": {}
+        },
+        "type": "n8n-nodes-base.telegram",
+        "typeVersion": 1.2,
+        "position": [
+          288,
+          112
+        ],
+        "id": "7202d690-dad2-4b6d-b78b-936afb4f1faa",
+        "name": "Уведомление: тем нет",
+        "webhookId": "1b428ff3-9c9f-4b5b-8431-8356559d87cd"
+      }
+    ],
+    "connections": {
+      "Триггер по расписанию": {
+        "main": [
+          [
+            {
+              "node": "Источник данных",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Источник данных": {
+        "main": [
+          [
+            {
+              "node": "Фильтр",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Фильтр": {
+        "main": [
+          [
+            {
+              "node": "Есть записи?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Есть записи?": {
+        "main": [
+          [
+            {
+              "node": "Запись в таблицу",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Уведомление: тем нет",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Запись в таблицу": {
+        "main": [
+          [
+            {
+              "node": "Сборка итога",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Сборка итога": {
+        "main": [
+          [
+            {
+              "node": "Уведомление: есть записи",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "settings": {
+      "executionOrder": "v1",
+      "binaryMode": "separate"
+    }
+  }
+]

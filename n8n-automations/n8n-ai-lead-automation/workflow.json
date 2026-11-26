@@ -1,0 +1,158 @@
+{
+  "name": "AI Lead Responder",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "demo-zayavka",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        -512,
+        0
+      ],
+      "id": "a7a88bae-68b6-4dc6-8416-c86b4d167d90",
+      "name": "Webhook"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "72c13697-5201-4b8f-8d85-5383b77e8da9",
+              "name": "ClientName",
+              "value": "={{ $json.body.name }}",
+              "type": "string"
+            },
+            {
+              "id": "ee4361af-7bd8-4745-9844-a8d05841d1cb",
+              "name": "Email",
+              "value": "={{ $json.body.email }}",
+              "type": "string"
+            },
+            {
+              "id": "13ccf8ff-bf49-4981-95b0-71242d121dd7",
+              "name": "RequestTopic",
+              "value": "={{ $json.body.service }}",
+              "type": "string"
+            },
+            {
+              "id": "1737c6a6-3c77-48b4-9b67-88e5917ae6b6",
+              "name": "RequestText",
+              "value": "={{ $json.body.message }}",
+              "type": "string"
+            },
+            {
+              "id": "c8c77510-7dfd-426a-9a36-23888db2f955",
+              "name": "Source",
+              "value": "={{ $json.body.resource }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        -288,
+        0
+      ],
+      "id": "d2a20e0e-543b-46ff-911a-514f990f0c1f",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://ollama.com/api/chat",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"glm-5.3-flash:cloud\",\n  \"stream\": false,\n  \"messages\": [\n    {\n      \"role\": \"system\",\n      \"content\": \"Ты помощник менеджера по работе с клиентскими заявками. Твоя задача — на основе данных заявки подготовить короткое деловое письмо клиенту по электронной почте. Правила: обращайся к клиенту по имени; кратко подтверди, что запрос понят и принят в работу; назови разумный следующий шаг (менеджер свяжется и уточнит детали — без конкретных дат и обещаний). Строгие ограничения: не придумывай цены, скидки, сроки выполнения и гарантии; не упоминай, что письмо написано ИИ; тон — вежливое деловое письмо, без агрессивных продаж и канцелярита. Структура письма: приветствие по имени → подтверждение, что заявка получена и её суть понятна → следующий шаг → подпись от имени вашей компании.\"\n    },\n    {\n      \"role\": \"user\",\n      \"content\": \"Заявка с сайта:\\nИмя клиента: {{ $json.ClientName }}\\nИнтересующая услуга: {{ $json.RequestTopic }}\\nТекст заявки: {{ $json.RequestText }}\"\n    }\n  ]\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        -64,
+        0
+      ],
+      "id": "5de6a5e9-c3f8-4dfd-835b-a79752ce6350",
+      "name": "HTTP Request",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "lvGUx63gQSJw9wXj",
+          "name": "Header Auth account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "fromEmail": "your-email@example.com",
+        "toEmail": "={{ $('Edit Fields').item.json.Email }}",
+        "subject": "Ваша заявка получена — {Название компании}",
+        "emailFormat": "text",
+        "text": "={{ $json.message.content }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        160,
+        0
+      ],
+      "id": "19a20db3-c972-4b4d-b6c9-d57c6974a13f",
+      "name": "Send an Email",
+      "credentials": {
+        "smtp": {
+          "id": "y7y2LNQPRLvONc54",
+          "name": "SMTP account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Send an Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  }
+}

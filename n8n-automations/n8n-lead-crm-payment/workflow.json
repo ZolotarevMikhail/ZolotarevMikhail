@@ -1,0 +1,585 @@
+{
+  "name": "ИИ-заявки с платежами",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "novaya-zayavka",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        -528,
+        16
+      ],
+      "id": "e6593cf5-b52c-4aa5-9012-85f21522376a",
+      "name": "Webhook",
+      "webhookId": "cfecf5d0-a32f-447c-9b2b-8c3d575e72f4"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "7a3b0da9-25a4-4833-8112-c0914e6ed35b",
+              "leftValue": "={{ $json.body.name }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "3b4f8756-6c87-4530-8bc0-79a58301ba49",
+              "leftValue": "={{ $json.body.contact }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "bfe8abd4-11d7-4ba7-8851-53571be38ef2",
+              "leftValue": "={{ $json.body.email }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "7b10772f-9207-4eea-a7a9-05b24a18d9d3",
+              "leftValue": "={{ $json.body.service }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "91e4817a-bf60-4954-970b-7ad7ffd1f941",
+              "leftValue": "={{ $json.body.amount }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "ddef0f61-ba13-451c-899b-186b94410af2",
+              "leftValue": "={{ $json.body.message }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": "={{ false }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        -304,
+        16
+      ],
+      "id": "3f8c1b92-241a-4635-a05f-ab1dd0ffad6c",
+      "name": "валидация"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        -80,
+        112
+      ],
+      "id": "f3aefd36-f7db-4567-800c-e6d4692f94c2",
+      "name": "ошибка валидации"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://ollama.com/api/chat",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"glm-5.3-flash:cloud\",\n  \"messages\": [\n    {\"role\": \"system\", \"content\": \"Ты помощник по обработке входящих заявок. Твоя задача — проанализировать заявку и вернуть структурированный результат в формате JSON. Строго ТОЛЬКО в виде JSON без markdown. Сумму, почту и контакт переноси из заявки без изменений, ничего не выдумывай.\"},\n    {\"role\": \"user\", \"content\": \"Заявка:\\nИмя: {{ $json.body.name }}\\nКонтакт: {{ $json.body.contact }}\\nПочта: {{ $json.body.email }}\\nУслуга: {{ $json.body.service }}\\nСумма: {{ $json.body.amount }}\\nКомментарий: {{ $json.body.message }}\\nВерни JSON с полями: client_name, request_type, request_summary, payment_description, amount, priority.\"}\n  ],\n  \"temperature\": 0.2,\n  \"stream\": false\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        -80,
+        -80
+      ],
+      "id": "628e2469-1a7c-4975-8d7b-0a202adcffc4",
+      "name": "ИИ-парсер",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "lvGUx63gQSJw9wXj",
+          "name": "Header Auth account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// 1. Ответ ИИ + содрать обёртку ```json, если модель её прислала\nconst raw = $json.message.content;\nconst cleaned = raw.replace(/```json|```/g, '').trim();\n\n// 2. Парсим; не JSON — падаем здесь, мусор дальше не идёт\nlet data;\ntry {\n  data = JSON.parse(cleaned);\n} catch (e) {\n  throw new Error('ИИ вернул не JSON: ' + cleaned.slice(0, 200));\n}\n\n// 3. Все 6 полей на месте?\nconst required = ['client_name', 'request_type', 'request_summary', 'payment_description', 'amount', 'priority'];\nfor (const f of required) {\n  if (data[f] === undefined || data[f] === null || data[f] === '') {\n    throw new Error('ИИ не вернул поле: ' + f);\n  }\n}\n\n// 4. Сумма не должна была исказиться — сверяем с заявкой\nconst src = $('валидация').first().json.body;\nif (Number(data.amount) !== Number(src.amount)) {\n  throw new Error('ИИ исказил сумму: вернул ' + data.amount + ', в заявке ' + src.amount);\n}\n\n// 5. Приоритет по нашему правилу, а не на слово верим модели\nconst sum = Number(data.amount);\nconst msg = String(src.message || '').toLowerCase();\ndata.priority = (sum >= 10000 || msg.includes('срочно'))\n  ? 'высокий'\n  : (sum >= 1000 ? 'средний' : 'низкий');\n\n// 6. Дата заявки\ndata.request_date = new Date().toISOString();\n\n// 7. Выход — дальше идёт только чистый объект\nreturn [{ json: data }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        144,
+        -80
+      ],
+      "id": "c98f5158-3c0c-4183-bac3-6e8489af3432",
+      "name": "Парсинг и проверка"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://nocodb:8080/api/v2/tables/m43sqvmhdbq8op5/records",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"Дата\": \"{{ $json.request_date }}\",\n  \"Имя клиента\": \"{{ $json.client_name }}\",\n  \"Контакт\": \"{{ $('валидация').first().json.body.contact }}\",\n  \"Электронная почта\": \"{{ $('валидация').first().json.body.email }}\",\n  \"Тип заявки\": \"{{ $json.request_type }}\",\n  \"Описание заявки\": \"{{ $json.request_summary }}\",\n  \"Сумма\": {{ $json.amount }},\n  \"Статус\": \"новая заявка\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        368,
+        -80
+      ],
+      "id": "a4de4dff-4737-4dda-a6b9-376720125747",
+      "name": "NocoDB: создать запись",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "7bgiPLBjZUYGxs43",
+          "name": "NocoDB xc-token (Kwork-монитор)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "44980bbb-5bcd-40a6-b706-acf184bf368a",
+              "name": "record_id",
+              "value": "={{ $json.Id }}",
+              "type": "number"
+            },
+            {
+              "id": "74a239a0-f572-4873-a28c-073bb149fa4e",
+              "name": "client_name",
+              "value": "={{ $('Парсинг и проверка').first().json.client_name }}",
+              "type": "string"
+            },
+            {
+              "id": "37c00b40-4cd6-4448-be54-050ef7732076",
+              "name": "amount",
+              "value": "={{ $('Парсинг и проверка').first().json.amount }}",
+              "type": "number"
+            },
+            {
+              "id": "8c048497-c2c6-4dfb-9a35-1837f5af1917",
+              "name": "payment_description",
+              "value": "={{ $('Парсинг и проверка').first().json.payment_description }}",
+              "type": "string"
+            },
+            {
+              "id": "887ace5b-23aa-40d9-aebb-c11f8fd6362d",
+              "name": "contact",
+              "value": "={{ $('валидация').first().json.body.contact }}",
+              "type": "string"
+            },
+            {
+              "id": "5df1b0c4-e967-4d07-a798-297ef57dd22c",
+              "name": "email",
+              "value": "={{ $('валидация').first().json.body.email }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        592,
+        -80
+      ],
+      "id": "0963bf46-2a03-421d-9958-937f3ebf577d",
+      "name": "Параметры платежа"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "96f4fb00-befd-4f37-a7de-8075e5fd46b7",
+              "leftValue": "={{ $json.amount }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            },
+            {
+              "id": "7b709a8d-bdac-4c35-ba42-511f47a978fe",
+              "leftValue": "={{ $json.payment_description }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        816,
+        -80
+      ],
+      "id": "61d8e317-5f9c-4694-ac9e-e511886b264e",
+      "name": "Предпроверка платежа"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1040,
+        16
+      ],
+      "id": "dac7939a-8aa7-4d80-9213-ebc848e2b007",
+      "name": "Ошибка платежа"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Подпись Robokassa: MD5 от строки MerchantLogin:OutSum:InvoiceID:Password1\n// Секреты берутся из окружения n8n — в коде только имена переменных, значения не печатаются.\nconst crypto = require('crypto');\n\nconst recordId = $json.record_id;            // ID строки в NocoDB (он же InvoiceID)\nconst outSum = $json.amount;                 // сумма платежа\nconst description = $json.payment_description;\n\nconst merchantLogin = $env.ROBOKASSA_LOGIN;       // логин открыт в URL Robokassa, не секрет\nconst password1 = $env.ROBOKASSA_TEST_PASSWORD1;  // тестовый пароль из .env\n\nif (!merchantLogin || !password1) {\n  throw new Error('Ключи Robokassa не найдены в окружении n8n (ROBOKASSA_LOGIN / ROBOKASSA_TEST_PASSWORD1)');\n}\n\n// Точная строка: логин:сумма:номер счёта:пароль1\nconst signatureSource = merchantLogin + ':' + outSum + ':' + recordId + ':' + password1;\nconst signature = crypto.createHash('md5').update(signatureSource).digest('hex').toUpperCase();\n\nreturn [{\n  json: {\n    merchant_login: merchantLogin,\n    out_sum: outSum,\n    invoice_id: recordId,\n    description: description,\n    signature: signature,\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        -176
+      ],
+      "id": "79e79597-20ca-46bc-ba81-66d337ff9c94",
+      "name": "Подпись Robokassa"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "bb4fcf5e-8b83-4dda-9a88-ded95c582256",
+              "name": "payment_url",
+              "value": "=https://auth.robokassa.ru/Merchant/Index.aspx?MerchantLogin={{ $json.merchant_login }}&OutSum={{ $json.out_sum }}&InvoiceID={{ $json.invoice_id }}&Description={{ encodeURIComponent($json.description) }}&SignatureValue={{ $json.signature }}&IsTest=1",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1264,
+        -176
+      ],
+      "id": "20f6d58e-4dad-4802-993b-a576af3b2d80",
+      "name": "Собрать ссылку Robokassa"
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "http://nocodb:8080/api/v2/tables/m43sqvmhdbq8op5/records",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"Id\": {{ $('Параметры платежа').first().json.record_id }},\n  \"Статус\": \"Ожидает оплату\",\n  \"Платёжная ссылка\": \"{{ $('Собрать ссылку Robokassa').first().json.payment_url }}\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1632,
+        -176
+      ],
+      "id": "fa387890-5d7b-4fa3-89d8-28c596865dc4",
+      "name": "NocoDB: обновить запись",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "7bgiPLBjZUYGxs43",
+          "name": "NocoDB xc-token (Kwork-монитор)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "HEAD",
+        "url": "={{ $('Собрать ссылку Robokassa').item.json.payment_url }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1456,
+        -176
+      ],
+      "id": "1567b079-011b-4774-a61b-766153d95b3f",
+      "name": "Проверка ссылки"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://ollama.com/api/chat",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"glm-5.3-flash:cloud\",\n  \"messages\": [\n    {\n      \"role\": \"system\",\n      \"content\": \"Ты пишешь короткие, тёплые, но профессиональные письма клиентам от лица компании. На \\\"вы\\\". Без рекламных формулировок. Без эмодзи. Без подписи. Без темы письма. Не выдумывай детали — используй только то, что прямо есть в данных. Без markdown.\"\n    },\n    {\n      \"role\": \"user\",\n      \"content\": \"Напиши клиенту короткое письмо (4–6 предложений). Данные: Имя клиента: {{ $('Параметры платежа').first().json.client_name }}\\nЧто заказал: {{ $('Парсинг и проверка').first().json.request_summary }}\\nСумма: {{ $('Парсинг и проверка').first().json.amount }} руб.\\nСсылка на оплату: {{ $('Собрать ссылку Robokassa').first().json.payment_url }}\\nСтруктура письма: 1) приветствие по имени 2) подтверждение заявки 3) услуга и сумма 4) ссылка обычной строкой (не html, не markdown) 5) фраза, что после оплаты свяжется менеджер. Верни только текст письма, без темы и подписи.\"\n    }\n  ],\n  \"temperature\": 0.3,\n  \"max_tokens\": 500,\n  \"stream\": false\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1856,
+        -176
+      ],
+      "id": "eeb4868c-7b28-4cb0-b3c2-4ddb1b523449",
+      "name": "ИИ письмо»",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "lvGUx63gQSJw9wXj",
+          "name": "Header Auth account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "fromEmail": "zolotm0713@yandex.ru",
+        "toEmail": "={{ $('Параметры платежа').first().json.email }}",
+        "subject": "Ваша заявка принята — ссылка на оплату внутри",
+        "emailFormat": "text",
+        "text": "={{ $json.message.content }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        2080,
+        -176
+      ],
+      "id": "5a2b02ea-cf6e-466a-bef6-c3016042d91a",
+      "name": "Send an Email",
+      "webhookId": "5c735bce-484b-48d0-b1fa-042eb4a4b579",
+      "credentials": {
+        "smtp": {
+          "id": "y7y2LNQPRLvONc54",
+          "name": "SMTP account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "валидация",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "валидация": {
+      "main": [
+        [
+          {
+            "node": "ИИ-парсер",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "ошибка валидации",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ИИ-парсер": {
+      "main": [
+        [
+          {
+            "node": "Парсинг и проверка",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Парсинг и проверка": {
+      "main": [
+        [
+          {
+            "node": "NocoDB: создать запись",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "NocoDB: создать запись": {
+      "main": [
+        [
+          {
+            "node": "Параметры платежа",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Параметры платежа": {
+      "main": [
+        [
+          {
+            "node": "Предпроверка платежа",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Предпроверка платежа": {
+      "main": [
+        [
+          {
+            "node": "Подпись Robokassa",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Ошибка платежа",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Подпись Robokassa": {
+      "main": [
+        [
+          {
+            "node": "Собрать ссылку Robokassa",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Собрать ссылку Robokassa": {
+      "main": [
+        [
+          {
+            "node": "Проверка ссылки",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "NocoDB: обновить запись": {
+      "main": [
+        [
+          {
+            "node": "ИИ письмо»",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Проверка ссылки": {
+      "main": [
+        [
+          {
+            "node": "NocoDB: обновить запись",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "ИИ письмо»": {
+      "main": [
+        [
+          {
+            "node": "Send an Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "8842db38-69d8-4817-8ed8-25989bdae2fd",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "0007b47a163a00c32f99ca0c51f94fcc996108ccf0326b59ed9ebaf4ce7120e1"
+  },
+  "nodeGroups": [],
+  "id": "zwWzRimv6cWOkJ9G",
+  "tags": []
+}
