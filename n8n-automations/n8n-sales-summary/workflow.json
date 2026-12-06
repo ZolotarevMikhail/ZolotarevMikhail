@@ -1,0 +1,329 @@
+{
+  "name": "Ежедневная сводка продаж",
+  "active": false,
+  "nodes": [
+    {
+      "id": "5788395d-bf1b-47f6-9e75-235f08d546fa",
+      "name": "Старт",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 10
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "a7ed4809-ecca-41ae-81f9-7e0fba0740d6",
+      "name": "WB продажи",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "executeOnce": true,
+      "position": [
+        224,
+        0
+      ],
+      "parameters": {
+        "url": " https://statistics-api.wildberries.ru/api/v1/supplier/sales",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "dateFrom",
+              "value": "={{ $now.minus(2, 'days').startOf('day').toFormat(\"yyyy-MM-dd'T'HH:mm:ss\") }}"
+            },
+            {
+              "name": "flag",
+              "value": "0"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "86fd1f1b-8bc9-4c31-95ba-712d28cac4d3",
+      "name": "WB заказы",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "executeOnce": true,
+      "position": [
+        448,
+        0
+      ],
+      "parameters": {
+        "url": " https://statistics-api.wildberries.ru/api/v1/supplier/orders",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "dateFrom",
+              "value": "={{ $now.minus(2, 'days').startOf('day').toFormat(\"yyyy-MM-dd'T'HH:mm:ss\") }}"
+            },
+            {
+              "name": "flag",
+              "value": "0"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "eb9e6b85-7659-41bf-9486-33875e2f1b9f",
+      "name": "WB названия",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "executeOnce": true,
+      "position": [
+        672,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://content-api.wildberries.ru/content/v2/get/cards/list",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\"settings\":{\"filter\":{\"withPhoto\":-1},\"cursor\":{\"limit\":100}}}",
+        "options": {}
+      }
+    },
+    {
+      "id": "f287c0e3-3cc6-4558-8842-8cfadd5d5f79",
+      "name": "Ozon аналитика",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "executeOnce": true,
+      "position": [
+        1088,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api-seller.ozon.ru/v1/analytics/data",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpCustomAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\"date_from\":\"{{ $now.minus(2, 'days').startOf('day').toFormat(\"yyyy-MM-dd'T'HH:mm:ss.000'Z'\") }}\",\"date_to\":\"{{ $now.toFormat(\"yyyy-MM-dd'T'HH:mm:ss.000'Z'\") }}\",\"dimension\":[\"day\"],\"metrics\":[\"revenue\",\"ordered_units\"],\"limit\":1000,\"offset\":0}",
+        "options": {}
+      }
+    },
+    {
+      "id": "f6d80d45-1d89-4d4c-b4df-7ec5c5236cf9",
+      "name": "Ozon остатки",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "executeOnce": true,
+      "position": [
+        1296,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api-seller.ozon.ru/v4/product/info/stocks",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpCustomAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\"filter\":{\"visibility\":\"ALL\"},\"limit\":1000,\"last_id\":\"\"}",
+        "options": {}
+      }
+    },
+    {
+      "id": "138582dd-5d8a-4996-9c97-d2c09f79d74a",
+      "name": "Ozon названия",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "executeOnce": true,
+      "position": [
+        1504,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api-seller.ozon.ru/v3/product/info/list",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpCustomAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\"product_id\": {{ JSON.stringify($input.first().json.items.map(i => i.product_id)) }} }",
+        "options": {}
+      }
+    },
+    {
+      "id": "6a986947-1e81-4c53-9739-6db005022bf1",
+      "name": "WB остатки",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "executeOnce": true,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://seller-analytics-api.wildberries.ru/api/analytics/v1/stocks-report/wb-warehouses",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\"limit\":100000,\"offset\":0}",
+        "options": {}
+      }
+    },
+    {
+      "id": "d6512c93-ffca-4bcd-8ef3-c812337fd15c",
+      "name": "Сводка",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "executeOnce": true,
+      "position": [
+        1728,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Code-узел «Сводка» для n8n (воркфлоу «Ежедневная сводка продаж.»).\n// Порт логики Mac-бота: wb_data.build_summary + ozon_data.build_ozon_summary.\n// Режим ноды: Run Once for All Items. Ничего не запрашивает по сети —\n// берёт данные из нод по именам: «WB продажи», «WB заказы», «WB названия»,\n// «WB остатки», «Ozon аналитика», «Ozon остатки», «Ozon названия».\n\nconst LOW_STOCK = 5; // порог «заканчивается», штук на всех складах\nconst TZ = 'Europe/Moscow'; // WB/Ozon живут по московскому времени\n\n// --- утилиты форматирования (1-в-1 с эталоном) ------------------------------\n\n// 1234567 -> «1 234 567» (обычные пробелы, как в боте)\nfunction fmtMoney(amount) {\n  const sign = amount < 0 ? '-' : '';\n  return sign + String(Math.abs(Math.round(amount))).replace(\n    /\\B(?=(\\d{3})+(?!\\d))/g,\n    ' ',\n  );\n}\n\n// разница со знаком: «+321», «-450»\nfunction fmtDiff(diff) {\n  return (diff >= 0 ? '+' : '-') + fmtMoney(Math.abs(diff));\n}\n\n// процент со знаком: «+12%», «-5%»\nfunction fmtPercent(percent) {\n  const rounded = Math.round(Math.abs(percent));\n  return (percent >= 0 ? '+' : '-') + rounded + '%';\n}\n\n// безопасное число: null/undefined/мусор -> 0\nfunction num(value) {\n  return Number(value) || 0;\n}\n\n// nmId у статистического API, nmID у Content API — берём любой\nfunction nmKey(row) {\n  return row.nmId ?? row.nmID;\n}\n\n// --- WB ---------------------------------------------------------------\n\n// {день: {revenue, count, byProduct}} из ноды «WB продажи»\nfunction wbSalesByDay() {\n  const rows = $('WB продажи').all().map((item) => item.json);\n  const byDay = {};\n  for (const row of rows) {\n    const day = String(row.date || '').slice(0, 10);\n    if (!day) {\n      continue;\n    }\n    if (!byDay[day]) {\n      byDay[day] = { revenue: 0, count: 0, byProduct: {} };\n    }\n    const dayStats = byDay[day];\n    const pay = num(row.forPay); // к получению с учётом комиссии\n    dayStats.revenue += pay;\n    dayStats.count += 1;\n    const name = row.subject ?? nmKey(row);\n    dayStats.byProduct[name] = (dayStats.byProduct[name] ?? 0) + pay;\n  }\n  return byDay;\n}\n\n// {день: число заказов} из ноды «WB заказы»\nfunction wbOrdersByDay() {\n  const rows = $('WB заказы').all().map((item) => item.json);\n  const byDay = {};\n  for (const row of rows) {\n    const day = String(row.date || '').slice(0, 10);\n    if (!day) {\n      continue;\n    }\n    byDay[day] = (byDay[day] ?? 0) + 1;\n  }\n  return byDay;\n}\n\n// {nmID: название} из ноды «WB названия»; недоступен карточки -> «товар N»\nfunction wbNames() {\n  const root = $('WB названия').first().json;\n  const cards = root.cards ?? (root.data && root.data.cards) ?? [];\n  const names = {};\n  for (const card of cards) {\n    if (card.nmID) {\n      names[card.nmID] = card.title ?? `товар ${card.nmID}`;\n    }\n  }\n  return names;\n}\n\n// Python-функция _find_rows: первый список словарей на любой глубине\nfunction findRows(obj) {\n  if (Array.isArray(obj)) {\n    return obj.length && typeof obj[0] === 'object' ? obj : null;\n  }\n  if (obj && typeof obj === 'object') {\n    for (const value of Object.values(obj)) {\n      const found = findRows(value);\n      if (found !== null) {\n        return found;\n      }\n    }\n  }\n  return null;\n}\n\n// {nmId: доступно штук} из ноды «WB остатки»; max(0) ПОСЛЕ суммы по складам\nfunction wbStocks() {\n  const root = $('WB остатки').first().json;\n  const rows = findRows(root);\n  if (!rows) {\n    throw new Error(\n      'WB вернул остатки в непонятной форме — покажи сводке этот текст, ' +\n      'проверю вручную.',\n    );\n  }\n  const byProduct = {}; // nmId -> сумма доступного по складам\n  for (const row of rows) {\n    const nm = nmKey(row);\n    if (nm === undefined || nm === null) {\n      continue;\n    }\n    const available =\n      num(row.quantity) -\n      num(row.inWayToClient) -\n      num(row.inWayFromClient);\n    byProduct[nm] = (byProduct[nm] ?? 0) + available;\n  }\n  return byProduct;\n}\n\n// WB-блок текста\nfunction wbBlock() {\n  const now = DateTime.now().setZone(TZ); // Luxon доступен в Code-узле\n  const yesterdayKey = now.minus({ days: 1 }).toFormat('yyyy-MM-dd');\n  const dayBeforeKey = now.minus({ days: 2 }).toFormat('yyyy-MM-dd');\n  const yesterdayLabel = now.minus({ days: 1 }).toFormat('dd.MM');\n\n  const sales = wbSalesByDay();\n  const empty = { revenue: 0, count: 0, byProduct: {} };\n  const yesterday = sales[yesterdayKey] ?? empty;\n  const dayBefore = sales[dayBeforeKey] ?? empty;\n  const orders = wbOrdersByDay()[yesterdayKey] ?? 0;\n\n  const lines = [`🦅 Сводка WB за ${yesterdayLabel} (вчера)`];\n  const revenue = yesterday.revenue;\n  lines.push(\n    `💰 Выручка: ${fmtMoney(revenue)} ₽ (${yesterday.count} продаж)`,\n  );\n\n  const revenuePrev = dayBefore.revenue;\n  if (revenuePrev) {\n    const diff = revenue - revenuePrev;\n    const arrow = diff >= 0 ? '📈' : '📉';\n    const percent = (diff / revenuePrev) * 100;\n    lines.push(\n      `${arrow} Позавчера: ${fmtMoney(revenuePrev)} ₽ — разница ` +\n      `${fmtDiff(diff)} ₽ (${fmtPercent(percent)})`,\n    );\n  }\n\n  lines.push(`🛒 Новых заказов: ${orders}`);\n\n  // Топ-3 товара по выручке за вчера\n  const top = Object.entries(yesterday.byProduct)\n    .sort((a, b) => b[1] - a[1])\n    .slice(0, 3);\n  if (top.length) {\n    lines.push('\\nТоп вчера:');\n    for (const [name, pay] of top) {\n      lines.push(`  • ${name} — ${fmtMoney(pay)} ₽`);\n    }\n  }\n\n  // Заканчивающиеся товары; «товар N» — мёртвые артикулы, в сводку не идут\n  const names = wbNames();\n  const stocks = wbStocks();\n  const live = {}; // название -> max(сумма, 0)\n  for (const [nm, qty] of Object.entries(stocks)) {\n    const label = names[nm] ?? `товар ${nm}`;\n    if (String(label).startsWith('товар ')) {\n      continue;\n    }\n    live[label] = Math.max(qty, 0);\n  }\n  const byName = Object.entries(live).sort((a, b) => a[0] < b[0] ? -1 : 1);\n  const out = byName.filter(([, qty]) => qty === 0);\n  const low = byName.filter(([, qty]) => 0 < qty && qty <= LOW_STOCK);\n  if (out.length) {\n    lines.push('\\n🔴 Кончились совсем: ' + out.slice(0, 7).map((e) => e[0]).join(', '));\n  }\n  if (low.length) {\n    lines.push(\n      `🟠 Заканчивается (<=${LOW_STOCK} шт): ` +\n      low.slice(0, 7).map((e) => `${e[0]} (${e[1]})`).join(', '),\n    );\n  }\n  if (!out.length && !low.length) {\n    lines.push('\\n📦 Остатки в порядке — ничего не заканчивается.');\n  }\n  return lines.join('\\n');\n}\n\n// --- Ozon -------------------------------------------------------------\n\n// {день: {revenue, units}} из ноды «Ozon аналитика»; даты API игнорирует —\n// фильтруем сами (ловушка снята с бота)\nfunction ozonSalesByDay() {\n  const root = $('Ozon аналитика').first().json;\n  const rows = ((root.result ?? {}).data) ?? [];\n  const byDay = {};\n  for (const row of rows) {\n    const dimensions = (row.dimensions ?? [{}])[0];\n    const day = String(dimensions.id ?? dimensions.name ?? '').slice(0, 10);\n    if (!day) {\n      continue;\n    }\n    // metrics приходит массивом [revenue, ordered_units]\n    const metrics = row.metrics ?? [0, 0];\n    byDay[day] = {\n      revenue: num(metrics[0]),\n      units: Math.trunc(num(metrics[1])),\n    };\n  }\n  return byDay;\n}\n\n// {product_id: [offer_id, остаток]} из ноды «Ozon остатки»\nfunction ozonStocks() {\n  const root = $('Ozon остатки').first().json;\n  const items = root.items ?? [];\n  const byProduct = {};\n  for (const item of items) {\n    const productId = item.product_id;\n    if (productId === undefined || productId === null) {\n      continue;\n    }\n    const offer = item.offer_id ?? `товар ${productId}`;\n    // v4: склады внутри item.stocks (сумма present-reserved по складам)\n    const available = (item.stocks ?? []).reduce(\n      (sum, stock) => sum + num(stock.present) - num(stock.reserved),\n      0,\n    );\n    const previous = byProduct[productId] ?? [offer, 0];\n    byProduct[productId] = [previous[0], previous[1] + Math.max(available, 0)];\n  }\n  return byProduct;\n}\n\n// {product_id: название} из ноды «Ozon названия»\nfunction ozonNames() {\n  const root = $('Ozon названия').first().json;\n  const items = root.items ?? [];\n  const names = {};\n  for (const item of items) {\n    const pid = item.id ?? item.product_id;\n    if ((pid !== undefined && pid !== null) && item.name) {\n      names[pid] = item.name;\n    }\n  }\n  return names;\n}\n\n// Ozon-блок текста\nfunction ozonBlock() {\n  const now = DateTime.now().setZone(TZ);\n  const yesterdayKey = now.minus({ days: 1 }).toFormat('yyyy-MM-dd');\n  const dayBeforeKey = now.minus({ days: 2 }).toFormat('yyyy-MM-dd');\n  const yesterdayLabel = now.minus({ days: 1 }).toFormat('dd.MM');\n\n  const sales = ozonSalesByDay();\n  const empty = { revenue: 0, units: 0 };\n  const yesterday = sales[yesterdayKey] ?? empty;\n  const dayBefore = sales[dayBeforeKey] ?? empty;\n\n  const lines = [`🌐 Сводка Ozon за ${yesterdayLabel} (вчера)`];\n  lines.push(\n    `💰 Выручка: ${fmtMoney(yesterday.revenue)} ₽ ` +\n    `(${yesterday.units} заказанных шт.)`,\n  );\n\n  const revenuePrev = dayBefore.revenue;\n  if (revenuePrev) {\n    const diff = yesterday.revenue - revenuePrev;\n    const arrow = diff >= 0 ? '📈' : '📉';\n    const percent = (diff / revenuePrev) * 100;\n    lines.push(\n      `${arrow} Позавчера: ${fmtMoney(revenuePrev)} ₽ — разница ` +\n      `${fmtDiff(diff)} ₽ (${fmtPercent(percent)})`,\n    );\n  }\n\n  // Окончания: название из карточек, без названия — offer_id; «товар » мимо\n  const stocks = ozonStocks();\n  const names = ozonNames();\n  const byName = [];\n  for (const [pid, [offer, qty]] of Object.entries(stocks)) {\n    const label = names[pid] ?? offer;\n    if (String(label).startsWith('товар ')) {\n      continue;\n    }\n    byName.push([label, Math.max(qty, 0)]); // max AFTER всех складов\n  }\n  byName.sort((a, b) => (a[0] < b[0] ? -1 : 1)); // по названию, как в боте\n  const low = byName.filter(([, qty]) => 0 < qty && qty <= LOW_STOCK);\n  const out = byName.filter(([, qty]) => qty === 0);\n  if (out.length) {\n    lines.push('\\n🔴 Кончились совсем: ' + out.slice(0, 7).map((e) => e[0]).join(', '));\n  }\n  if (low.length) {\n    lines.push(\n      `🟠 Заканчивается (<=${LOW_STOCK} шт): ` +\n      low.slice(0, 7).map((e) => `${e[0]} (${e[1]})`).join(', '),\n    );\n  }\n  if (!out.length && !low.length) {\n    lines.push('\\n📦 Остатки в порядке — ничего не заканчивается.');\n  }\n  return lines.join('\\n');\n}\n\n// --- сборка -------------------------------------------------------------\n\nconst MAX_LEN = 4050; // Telegram мягкий лимит: резать мягко\n\nlet wbText;\ntry {\n  wbText = wbBlock();\n} catch (error) {\n  wbText = `⚠️ WB-блок не получен: ${error.message}`;\n}\nlet ozonText;\ntry {\n  ozonText = ozonBlock();\n} catch (error) {\n  ozonText = `⚠️ Ozon-блок не получен: ${error.message}`;\n}\n\nlet text = `${wbText}\\n\\n${ozonText}`;\nif (text.length > MAX_LEN) {\n  text = text.slice(0, MAX_LEN) + '\\n… (обрезано)';\n}\n\nreturn [{ json: { text } }];\n"
+      }
+    },
+    {
+      "name": "Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1936,
+        0
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "<ВАШ_CHAT_ID>",
+        "text": "={{ $json.text }}",
+        "additionalFields": {}
+      },
+      "id": "4621fab5-2d67-4cf7-a8bc-2c9b49346f53"
+    }
+  ],
+  "connections": {
+    "Старт": {
+      "main": [
+        [
+          {
+            "node": "WB продажи",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "WB продажи": {
+      "main": [
+        [
+          {
+            "node": "WB заказы",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "WB заказы": {
+      "main": [
+        [
+          {
+            "node": "WB названия",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "WB названия": {
+      "main": [
+        [
+          {
+            "node": "WB остатки",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ozon аналитика": {
+      "main": [
+        [
+          {
+            "node": "Ozon остатки",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ozon остатки": {
+      "main": [
+        [
+          {
+            "node": "Ozon названия",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "WB остатки": {
+      "main": [
+        [
+          {
+            "node": "Ozon аналитика",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ozon названия": {
+      "main": [
+        [
+          {
+            "node": "Сводка",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Сводка": {
+      "main": [
+        [
+          {
+            "node": "Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  }
+}
